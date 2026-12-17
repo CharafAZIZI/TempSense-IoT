@@ -83,6 +83,6 @@ void loop() {
     Serial.println("Wi-Fi deconnecte");
   }
 
-  // Une mesure toutes les 10 secondes
-  delay(10000);
+  // Une mesure toutes les 20 minutes
+  delay(20UL * 60UL * 1000UL);
 }

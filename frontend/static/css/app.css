@@ -1,0 +1,249 @@
+:root {
+    --primary: #2563eb;
+    --primary-light: #eff6ff;
+    --cyan: #0891b2;
+    --background: #f5f7fb;
+    --text: #172554;
+    --muted: #64748b;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    background: var(--background);
+    color: var(--text);
+    font-family: 'Segoe UI', sans-serif;
+    min-height: 100vh;
+}
+
+.navbar-custom {
+    background: white;
+    border-bottom: 1px solid #e8edf5;
+    padding: 17px 0;
+}
+
+.brand-icon {
+    width: 43px;
+    height: 43px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--primary-light);
+    color: var(--primary);
+    border-radius: 13px;
+    font-size: 23px;
+}
+
+.dashboard-card {
+    background: white;
+    border: 1px solid #e8edf5;
+    border-radius: 18px;
+    padding: 25px;
+    cursor: pointer;
+    transition: all .25s ease;
+    height: 100%;
+}
+
+.dashboard-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 30px rgba(37, 99, 235, .09);
+    border-color: #bfdbfe;
+}
+
+.metric-icon {
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    font-size: 23px;
+}
+
+.temperature-icon {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.humidity-icon {
+    background: #ecfeff;
+    color: #0891b2;
+}
+
+.metric-value {
+    font-size: clamp(32px, 4vw, 42px);
+    font-weight: 700;
+    letter-spacing: -1.5px;
+    margin: 20px 0 5px;
+}
+
+.metric-label {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.age-label {
+    color: #64748b;
+    font-size: 13px;
+    margin-top: 17px;
+}
+
+.chart-panel {
+    display: none;
+    background: white;
+    border: 1px solid #e8edf5;
+    border-radius: 18px;
+    padding: 25px;
+    margin-top: 22px;
+    animation: appear .3s ease;
+}
+
+.chart-panel.active {
+    display: block;
+}
+
+@keyframes appear {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.chart-container {
+    position: relative;
+    height: 300px;
+    width: 100%;
+}
+
+.status-dot {
+    display: inline-block;
+    height: 9px;
+    width: 9px;
+    border-radius: 50%;
+    margin-right: 7px;
+    background: #16a34a;
+}
+
+.status-offline {
+    background: #ef4444;
+}
+
+.status-warning {
+    background: #f59e0b;
+}
+
+.refresh-btn {
+    border: 1px solid #e2e8f0;
+    background: white;
+    padding: 9px 15px;
+    border-radius: 10px;
+    color: #334155;
+    transition: .2s;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.refresh-btn:hover {
+    background: var(--primary-light);
+    color: var(--primary);
+}
+
+.filter-bar,
+.panel-card {
+    background: white;
+    border: 1px solid #e8edf5;
+    border-radius: 18px;
+    padding: 20px 25px;
+}
+
+.panel-card {
+    padding: 25px;
+}
+
+.empty-state {
+    color: var(--muted);
+    text-align: center;
+    padding: 35px 10px;
+}
+
+.stat-card {
+    background: white;
+    border: 1px solid #e8edf5;
+    border-radius: 16px;
+    padding: 18px 20px;
+    height: 100%;
+}
+
+.stat-value {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.stat-label {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+/* Panneau incident en direct */
+.incident-live-panel {
+    background: white;
+    border: 1px solid #e8edf5;
+    border-radius: 18px;
+    padding: 20px 25px;
+}
+
+.operator-live-card {
+    background: #f8fbff;
+    border: 1px solid #dbe9ff;
+    border-radius: 14px;
+    padding: 16px;
+    height: 100%;
+}
+
+.operator-live-card textarea {
+    resize: vertical;
+}
+
+.admin-form input,
+.admin-form select,
+.admin-form textarea {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.admin-form input[type="checkbox"] {
+    width: auto;
+    display: inline-block;
+}
+
+footer {
+    color: #94a3b8;
+    font-size: 13px;
+    text-align: center;
+    padding: 30px 0;
+}
+
+@media (max-width: 576px) {
+    .dashboard-card {
+        padding: 20px;
+    }
+
+    .chart-panel {
+        padding: 15px;
+    }
+
+    .chart-container {
+        height: 240px;
+    }
+}

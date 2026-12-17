@@ -1,0 +1,48 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}TempSense IoT | Espace Administrateur{% endblock %}
+{% block page_title %}Espace Administrateur{% endblock %}
+{% block page_subtitle %}
+Gestion des comptes, des seuils, consultation des mesures et des incidents.
+{% endblock %}
+
+{% block extra_content %}
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Seuils actifs</div>
+            <div class="fw-semibold mt-1">
+                Température : {{ seuils.temperature_min }} – {{ seuils.temperature_max }} °C
+            </div>
+            <div class="fw-semibold">
+                Humidité : {{ seuils.humidity_min }} – {{ seuils.humidity_max }} %
+            </div>
+            <a href="{% url 'admin_seuils' %}" class="btn btn-sm btn-outline-primary mt-2">
+                <i class="bi bi-sliders"></i> Modifier les seuils
+            </a>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Comptes utilisateurs</div>
+            <div class="stat-value text-primary">{{ nb_comptes }}</div>
+            <a href="{% url 'admin_comptes' %}" class="btn btn-sm btn-outline-primary mt-2">
+                <i class="bi bi-people"></i> Gérer les comptes
+            </a>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="stat-card">
+            <div class="stat-label">Incidents</div>
+            <div class="stat-value">
+                <span class="text-danger">{{ nb_incidents_ouverts }}</span>
+                <span class="text-secondary fs-6">ouverts</span>
+            </div>
+            <div class="small text-secondary mb-2">{{ nb_incidents_clotures }} clôturé(s)</div>
+            <a href="{% url 'incidents' %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-exclamation-triangle"></i> Voir les incidents
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}

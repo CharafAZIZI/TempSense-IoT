@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TempSense IoT | Détails incident #{{ incident.id }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: #f5f7fb;
+            color: #172554;
+            font-family: 'Segoe UI', sans-serif;
+            min-height: 100vh;
+        }
+        .page-card {
+            background: white;
+            border: 1px solid #e8edf5;
+            border-radius: 18px;
+            padding: 25px;
+        }
+        .info-label {
+            color: #64748b;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: .03em;
+        }
+        .info-value {
+            font-weight: 600;
+            font-size: 16px;
+        }
+        .operator-card {
+            background: #f8fbff;
+            border: 1px solid #dbe9ff;
+            border-radius: 14px;
+            padding: 16px;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="bg-white border-bottom py-3">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h5 class="mb-0 fw-bold">TempSense <span class="text-primary">IoT</span></h5>
+            <small class="text-secondary">
+                {{ request.user.get_full_name|default:request.user.username }}
+                {% if profil %} — {{ profil.get_role_display }}{% endif %}
+            </small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'incident_archive' %}" class="btn btn-sm btn-outline-primary">
+                Retour aux archives
+            </a>
+            <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+                Dashboard
+            </a>
+            <form method="post" action="{% url 'logout' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Déconnexion</button>
+            </form>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <h2 class="fw-bold mb-0">Détails incident #{{ incident.id }}</h2>
+        {% if incident.en_cours %}
+            <span class="badge bg-danger">En cours</span>
+        {% else %}
+            <span class="badge bg-success">Clôturé</span>
+        {% endif %}
+    </div>
+
+    <div class="page-card mb-4">
+        <h5 class="fw-bold mb-3">Informations générales</h5>
+        <div class="row g-3">
+            <div class="col-6 col-md-4">
+                <div class="info-label">Début</div>
+                <div class="info-value">{{ incident.debut|date:"d/m/Y H:i:s" }}</div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="info-label">Fin</div>
+                <div class="info-value">
+                    {% if incident.fin %}{{ incident.fin|date:"d/m/Y H:i:s" }}{% else %}—{% endif %}
+                </div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="info-label">Durée</div>
+                <div class="info-value">{{ incident.duree|default_if_none:"Non terminée" }}</div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="info-label">Compteur</div>
+                <div class="info-value">{{ incident.compteur }} mesure(s) hors plage</div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="info-label">Température min / max</div>
+                <div class="info-value">
+                    {{ incident.temperature_min|default_if_none:"—" }} °C /
+                    {{ incident.temperature_max|default_if_none:"—" }} °C
+                </div>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="info-label">Humidité min / max</div>
+                <div class="info-value">
+                    {{ incident.humidity_min|default_if_none:"—" }} % /
+                    {{ incident.humidity_max|default_if_none:"—" }} %
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="page-card">
+        <h5 class="fw-bold mb-3">Accusés de réception et commentaires</h5>
+        <div class="row g-3">
+            <div class="col-12 col-lg-4">
+                <div class="operator-card">
+                    <h6 class="fw-bold mb-1">Opérateur 1</h6>
+                    <div class="small text-secondary mb-2">TECH — Technical Fridge Manager</div>
+                    <div class="mb-1">
+                        <strong>Accusé :</strong>
+                        {% if incident.ack1 %}
+                            <span class="text-success">Oui</span>
+                        {% else %}
+                            <span class="text-secondary">Non</span>
+                        {% endif %}
+                    </div>
+                    <div class="mb-1">
+                        <strong>Validé le :</strong>
+                        {% if incident.ack1_le %}
+                            {{ incident.ack1_le|date:"d/m/Y H:i:s" }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </div>
+                    <div class="mt-2">
+                        <div class="info-label mb-1">Commentaire validé</div>
+                        <div>{{ incident.message1|default:"—" }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <div class="operator-card">
+                    <h6 class="fw-bold mb-1">Opérateur 2</h6>
+                    <div class="small text-secondary mb-2">MANAGER — Fridge Manager</div>
+                    <div class="mb-1">
+                        <strong>Accusé :</strong>
+                        {% if incident.ack2 %}
+                            <span class="text-success">Oui</span>
+                        {% else %}
+                            <span class="text-secondary">Non</span>
+                        {% endif %}
+                    </div>
+                    <div class="mb-1">
+                        <strong>Validé le :</strong>
+                        {% if incident.ack2_le %}
+                            {{ incident.ack2_le|date:"d/m/Y H:i:s" }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </div>
+                    <div class="mt-2">
+                        <div class="info-label mb-1">Commentaire validé</div>
+                        <div>{{ incident.message2|default:"—" }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-4">
+                <div class="operator-card">
+                    <h6 class="fw-bold mb-1">Opérateur 3</h6>
+                    <div class="small text-secondary mb-2">CEO — CEO</div>
+                    <div class="mb-1">
+                        <strong>Accusé :</strong>
+                        {% if incident.ack3 %}
+                            <span class="text-success">Oui</span>
+                        {% else %}
+                            <span class="text-secondary">Non</span>
+                        {% endif %}
+                    </div>
+                    <div class="mb-1">
+                        <strong>Validé le :</strong>
+                        {% if incident.ack3_le %}
+                            {{ incident.ack3_le|date:"d/m/Y H:i:s" }}
+                        {% else %}
+                            —
+                        {% endif %}
+                    </div>
+                    <div class="mt-2">
+                        <div class="info-label mb-1">Commentaire validé</div>
+                        <div>{{ incident.message3|default:"—" }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+</body>
+</html>

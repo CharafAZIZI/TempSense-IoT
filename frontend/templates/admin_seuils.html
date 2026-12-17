@@ -1,0 +1,88 @@
+{% extends "admin_base.html" %}
+
+{% block title %}TempSense IoT | Seuils{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="fw-bold mb-1">Configuration des seuils</h2>
+    <p class="text-secondary mb-0">
+        Les seuils sont enregistrés en base de données et appliqués immédiatement à la détection
+        des anomalies et aux notifications Email / Telegram.
+    </p>
+</div>
+
+<div class="panel-card admin-form" style="max-width: 720px;">
+    <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+            <div class="alert alert-danger">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <h5 class="fw-bold mb-3">
+            <i class="bi bi-thermometer-half text-primary"></i> Température (°C)
+        </h5>
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.temperature_min.id_for_label }}">
+                    {{ form.temperature_min.label }}
+                </label>
+                {{ form.temperature_min }}
+                {% for error in form.temperature_min.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.temperature_max.id_for_label }}">
+                    {{ form.temperature_max.label }}
+                </label>
+                {{ form.temperature_max }}
+                {% for error in form.temperature_max.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <h5 class="fw-bold mb-3">
+            <i class="bi bi-droplets humidity-value"></i> Humidité (%)
+        </h5>
+        <div class="row g-3 mb-4">
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.humidity_min.id_for_label }}">
+                    {{ form.humidity_min.label }}
+                </label>
+                {{ form.humidity_min }}
+                {% for error in form.humidity_min.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ form.humidity_max.id_for_label }}">
+                    {{ form.humidity_max.label }}
+                </label>
+                {{ form.humidity_max }}
+                {% for error in form.humidity_max.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <p class="small text-secondary">
+            Seuils actuels :
+            température {{ seuils.temperature_min }} – {{ seuils.temperature_max }} °C,
+            humidité {{ seuils.humidity_min }} – {{ seuils.humidity_max }} %.
+            Dernière mise à jour : {{ seuils.date_mise_a_jour|date:"d/m/Y H:i:s" }}.
+        </p>
+
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-check-lg"></i> Enregistrer les seuils
+            </button>
+            <a href="{% url 'dashboard_admin' %}" class="btn btn-outline-secondary">
+                Annuler
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}

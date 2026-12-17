@@ -1,0 +1,393 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}TempSense IoT | Dashboard{% endblock %}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+
+<body>
+
+<nav class="navbar-custom">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <a href="{% url 'dashboard' %}" class="d-flex align-items-center gap-3 text-decoration-none text-reset">
+                <div class="brand-icon">
+                    <i class="bi bi-thermometer-half"></i>
+                </div>
+                <div>
+                    <h5 class="mb-0 fw-bold">TempSense <span class="text-primary">IoT</span></h5>
+                    <small class="text-secondary">Environmental Monitoring</small>
+                </div>
+            </a>
+
+            <div class="d-flex align-items-center gap-2 gap-md-3 flex-wrap">
+                <div class="small text-end d-none d-md-block">
+                    <div class="fw-semibold">
+                        Bonjour {{ request.user.first_name|default:request.user.username }}{% if request.user.last_name %} {{ request.user.last_name }}{% endif %}
+                    </div>
+                    <div class="text-secondary">
+                        {% if role_label %}{{ role_label }}{% elif profil %}{{ profil.get_role_display }}{% else %}Aucun profil{% endif %}
+                    </div>
+                </div>
+
+                <div class="small text-secondary d-none d-sm-block">
+                    <span id="statusDot" class="status-dot status-offline"></span>
+                    <span id="connectionStatus">Connexion...</span>
+                </div>
+
+                <a href="{% url 'incidents' %}" class="refresh-btn">
+                    <i class="bi bi-exclamation-triangle"></i>
+                    <span class="d-none d-sm-inline">Incidents</span>
+                </a>
+
+                {% if role_code == "ADMIN" %}
+                    <a href="{% url 'admin_comptes' %}" class="refresh-btn">
+                        <i class="bi bi-people"></i>
+                        <span class="d-none d-lg-inline">Comptes</span>
+                    </a>
+                    <a href="{% url 'admin_seuils' %}" class="refresh-btn">
+                        <i class="bi bi-sliders"></i>
+                        <span class="d-none d-lg-inline">Seuils</span>
+                    </a>
+                {% endif %}
+
+                <button class="refresh-btn" onclick="fetchAll()" type="button">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    <span class="d-none d-sm-inline">Actualiser</span>
+                </button>
+
+                <form method="post" action="{% url 'logout' %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="refresh-btn">Déconnexion</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+{% if messages %}
+<div class="container mt-3">
+    {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} mb-2">
+            {{ message }}
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<main class="container py-5"
+      id="dashboardMain"
+      data-api-get="{% url 'api_get' %}"
+      data-api-latest="{% url 'api_latest' %}"
+      data-api-incident-status="{% url 'api_incident_status' %}"
+      data-api-incident-ack="{% url 'api_incident_ack' %}"
+      data-login-url="{% url 'login' %}">
+
+    <div class="d-none" id="csrfTokenHolder">{% csrf_token %}</div>
+
+    <div class="mb-4">
+        <h2 class="fw-bold mb-2">{% block page_title %}Tableau de bord{% endblock %}</h2>
+        <p class="text-secondary mb-0">{% block page_subtitle %}Surveillez les données de votre capteur DHT11 en temps réel.{% endblock %}</p>
+    </div>
+
+    {% block extra_content %}{% endblock %}
+
+    <!-- INCIDENT EN COURS (mis à jour via /api/incident/status) -->
+    <section class="incident-live-panel mb-4" id="incidentLivePanel" aria-live="polite">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h5 class="fw-bold mb-0">
+                    <i class="bi bi-exclamation-triangle me-1"></i>
+                    Incidents
+                    <span class="text-secondary fw-normal small">
+                        (température hors plage {{ seuils.temperature_min|default:"2" }}–{{ seuils.temperature_max|default:"8" }} °C)
+                    </span>
+                </h5>
+                <span id="incidentBadge" class="badge rounded-pill bg-success">OK</span>
+            </div>
+            <a href="{% url 'incident_archive' %}" class="btn btn-sm btn-outline-primary">
+                <i class="bi bi-archive me-1"></i> Archives
+            </a>
+        </div>
+
+        <div class="d-flex flex-wrap gap-4 mb-3">
+            <div>Statut : <strong id="incidentStatus">Chargement...</strong></div>
+            <div>Compteur d'alertes : <strong id="incidentCounter">0</strong></div>
+        </div>
+
+        <div class="text-secondary small d-none" id="incidentEmpty">
+            Aucun incident en cours.
+        </div>
+
+        <div class="row g-3" id="incidentOperators">
+            <div class="col-12 col-lg-4 d-none" id="op1">
+                <div class="operator-live-card">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">Opérateur 1 <small class="text-secondary fw-normal">TECH</small></h6>
+                        <span class="badge bg-light text-secondary" id="op1_ack_status">Non validé</span>
+                    </div>
+                    <div class="small text-secondary mb-1">Visible si compteur &gt; 0</div>
+                    <div class="small mb-2"><strong>Dernière validation :</strong> <span id="op1_saved">—</span></div>
+                    <div class="small mb-2"><strong>Commentaire validé :</strong> <span id="op1_show">—</span></div>
+                    <div class="small text-secondary mb-2 d-none" id="op1_readonly">Lecture seule</div>
+                    <div id="op1_form">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="op1_ack">
+                            <label class="form-check-label small" for="op1_ack">Accusé de réception</label>
+                        </div>
+                        <textarea class="form-control form-control-sm mb-2" id="op1_comment" rows="2" placeholder="Commentaire (optionnel)"></textarea>
+                        <button class="btn btn-sm btn-primary" type="button" id="op1_save">Valider</button>
+                        <div class="small text-danger mt-2 d-none" id="op1_error"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-4 d-none" id="op2">
+                <div class="operator-live-card">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">Opérateur 2 <small class="text-secondary fw-normal">MANAGER</small></h6>
+                        <span class="badge bg-light text-secondary" id="op2_ack_status">Non validé</span>
+                    </div>
+                    <div class="small text-secondary mb-1">Visible si compteur &gt; 3</div>
+                    <div class="small mb-2"><strong>Dernière validation :</strong> <span id="op2_saved">—</span></div>
+                    <div class="small mb-2"><strong>Commentaire validé :</strong> <span id="op2_show">—</span></div>
+                    <div class="small text-secondary mb-2 d-none" id="op2_readonly">Lecture seule</div>
+                    <div id="op2_form">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="op2_ack">
+                            <label class="form-check-label small" for="op2_ack">Accusé de réception</label>
+                        </div>
+                        <textarea class="form-control form-control-sm mb-2" id="op2_comment" rows="2" placeholder="Commentaire (optionnel)"></textarea>
+                        <button class="btn btn-sm btn-primary" type="button" id="op2_save">Valider</button>
+                        <div class="small text-danger mt-2 d-none" id="op2_error"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-4 d-none" id="op3">
+                <div class="operator-live-card">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold mb-0">Opérateur 3 <small class="text-secondary fw-normal">CEO</small></h6>
+                        <span class="badge bg-light text-secondary" id="op3_ack_status">Non validé</span>
+                    </div>
+                    <div class="small text-secondary mb-1">Visible si compteur &gt; 6</div>
+                    <div class="small mb-2"><strong>Dernière validation :</strong> <span id="op3_saved">—</span></div>
+                    <div class="small mb-2"><strong>Commentaire validé :</strong> <span id="op3_show">—</span></div>
+                    <div class="small text-secondary mb-2 d-none" id="op3_readonly">Lecture seule</div>
+                    <div id="op3_form">
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" id="op3_ack">
+                            <label class="form-check-label small" for="op3_ack">Accusé de réception</label>
+                        </div>
+                        <textarea class="form-control form-control-sm mb-2" id="op3_comment" rows="2" placeholder="Commentaire (optionnel)"></textarea>
+                        <button class="btn btn-sm btn-primary" type="button" id="op3_save">Valider</button>
+                        <div class="small text-danger mt-2 d-none" id="op3_error"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <form method="get" class="filter-bar mb-4">
+        <div class="d-flex flex-wrap align-items-end gap-3">
+            <div>
+                <label for="date_debut" class="form-label small fw-semibold mb-1">Date de début</label>
+                <input type="date" id="date_debut" name="date_debut"
+                       value="{{ date_debut }}" class="form-control form-control-sm">
+            </div>
+            <div>
+                <label for="date_fin" class="form-label small fw-semibold mb-1">Date de fin</label>
+                <input type="date" id="date_fin" name="date_fin"
+                       value="{{ date_fin }}" class="form-control form-control-sm">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">
+                <i class="bi bi-funnel"></i> Filtrer
+            </button>
+            <a href="{{ request.path }}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-x-circle"></i> Réinitialiser
+            </a>
+            <a href="{% url 'export_csv' %}{% if export_query %}?{{ export_query }}{% endif %}"
+               class="btn btn-success btn-sm">
+                <i class="bi bi-download"></i> Exporter CSV
+            </a>
+            <span class="text-secondary small ms-auto">
+                {{ nb_mesures_filtrees }} mesure(s) sur la période
+            </span>
+        </div>
+    </form>
+
+    <!-- CARTES MESURES -->
+    <div class="row g-4">
+        <div class="col-12 col-md-6">
+            <div class="dashboard-card"
+                 role="button"
+                 tabindex="0"
+                 aria-label="Afficher le graphique de température"
+                 aria-controls="temperaturePanel"
+                 onclick="toggleChart('temperature')"
+                 onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleChart('temperature'); }">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="metric-icon temperature-icon">
+                            <i class="bi bi-thermometer-half"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-1">Température</h5>
+                            <span class="metric-label">Température ambiante</span>
+                        </div>
+                    </div>
+                    <i class="bi bi-three-dots text-secondary fs-4"></i>
+                </div>
+                <div class="metric-value text-primary" id="temperatureValue">-- °C</div>
+                <div class="age-label">
+                    <i class="bi bi-clock me-1"></i>
+                    Dernière mesure :
+                    <strong id="temperatureAge">En attente...</strong>
+                </div>
+                <div class="mt-3 text-primary small fw-semibold">
+                    <i class="bi bi-graph-up me-1"></i>
+                    Voir le graphique
+                    <i class="bi bi-arrow-right ms-1"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <div class="dashboard-card"
+                 role="button"
+                 tabindex="0"
+                 aria-label="Afficher le graphique d'humidité"
+                 aria-controls="humidityPanel"
+                 onclick="toggleChart('humidity')"
+                 onkeydown="if(event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggleChart('humidity'); }">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="metric-icon humidity-icon">
+                            <i class="bi bi-droplets"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-1">Humidité</h5>
+                            <span class="metric-label">Humidité de l'air</span>
+                        </div>
+                    </div>
+                    <i class="bi bi-three-dots text-secondary fs-4"></i>
+                </div>
+                <div class="metric-value humidity-value" id="humidityValue">-- %</div>
+                <div class="age-label">
+                    <i class="bi bi-clock me-1"></i>
+                    Dernière mesure :
+                    <strong id="humidityAge">En attente...</strong>
+                </div>
+                <div class="mt-3 small fw-semibold humidity-value">
+                    <i class="bi bi-graph-up me-1"></i>
+                    Voir le graphique
+                    <i class="bi bi-arrow-right ms-1"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GRAPHIQUE TEMPERATURE -->
+    <section class="chart-panel" id="temperaturePanel">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+                <h5 class="fw-bold mb-1">
+                    <i class="bi bi-thermometer-half text-primary me-2"></i>
+                    Historique de température
+                </h5>
+                <small class="text-secondary">Évolution des dernières mesures</small>
+            </div>
+            <button class="refresh-btn" type="button" onclick="toggleChart('temperature')">
+                <i class="bi bi-x-lg"></i> Fermer
+            </button>
+        </div>
+        <div class="chart-container">
+            <canvas id="temperatureChart"></canvas>
+        </div>
+        <div class="mt-4">
+            <h6 class="fw-bold mb-3">Détails des mesures de température</h6>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date et heure</th>
+                            <th>Température (°C)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="temperatureHistoryBody">
+                        <tr>
+                            <td colspan="2" class="text-center text-secondary">Aucune donnée</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div id="temperaturePagination"
+                     class="d-flex justify-content-center align-items-center gap-3 mt-3"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- GRAPHIQUE HUMIDITE -->
+    <section class="chart-panel" id="humidityPanel">
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+            <div>
+                <h5 class="fw-bold mb-1">
+                    <i class="bi bi-droplets me-2" style="color:#0891b2"></i>
+                    Historique d'humidité
+                </h5>
+                <small class="text-secondary">Évolution des dernières mesures</small>
+            </div>
+            <button class="refresh-btn" type="button" onclick="toggleChart('humidity')">
+                <i class="bi bi-x-lg"></i> Fermer
+            </button>
+        </div>
+        <div class="chart-container">
+            <canvas id="humidityChart"></canvas>
+        </div>
+        <div class="mt-4">
+            <h6 class="fw-bold mb-3">Détails des mesures d'humidité</h6>
+            <div class="table-responsive">
+                <table class="table table-hover table-bordered align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Date et heure</th>
+                            <th>Humidité (%)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="humidityHistoryBody">
+                        <tr>
+                            <td colspan="2" class="text-center text-secondary">Aucune donnée</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div id="humidityPagination"
+                     class="d-flex justify-content-center align-items-center gap-3 mt-3"></div>
+            </div>
+        </div>
+    </section>
+
+    <div class="text-center mt-4 text-secondary small">
+        <i class="bi bi-arrow-repeat me-1"></i>
+        Dernière actualisation :
+        <span id="lastUpdate">En attente...</span>
+    </div>
+</main>
+
+<footer>
+    <div class="container">
+        TempSense IoT &copy; 2026 — ESP8266 + DHT11 + Django
+    </div>
+</footer>
+
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

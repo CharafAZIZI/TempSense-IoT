@@ -1,0 +1,97 @@
+{% extends "admin_base.html" %}
+
+{% block title %}TempSense IoT | Comptes{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h2 class="fw-bold mb-1">Gestion des comptes</h2>
+        <p class="text-secondary mb-0">
+            Créer, modifier, activer/désactiver, réinitialiser le mot de passe et supprimer les comptes TECH, MANAGER et CEO.
+        </p>
+    </div>
+    <a href="{% url 'admin_compte_creer' %}" class="btn btn-primary">
+        <i class="bi bi-person-plus"></i> Créer un compte
+    </a>
+</div>
+
+<div class="panel-card">
+    {% if comptes %}
+    <div class="table-responsive">
+        <table class="table table-hover table-bordered align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Nom d'utilisateur</th>
+                    <th>Nom complet</th>
+                    <th>Email</th>
+                    <th>Téléphone</th>
+                    <th>Rôle</th>
+                    <th>Statut</th>
+                    <th style="min-width: 280px;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for compte in comptes %}
+                <tr>
+                    <td class="fw-semibold">{{ compte.user.username }}</td>
+                    <td>
+                        {{ compte.user.first_name }} {{ compte.user.last_name }}
+                        {% if not compte.user.first_name and not compte.user.last_name %}
+                            <span class="text-secondary">—</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {{ compte.user.email|default:"—" }}
+                    </td>
+                    <td>{{ compte.telephone|default:"—" }}</td>
+                    <td>
+                        <span class="badge bg-primary">{{ compte.get_role_display }}</span>
+                    </td>
+                    <td>
+                        {% if compte.user.is_active %}
+                            <span class="badge bg-success">Actif</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Désactivé</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if compte.role == "ADMIN" %}
+                            <span class="text-secondary small">Compte protégé</span>
+                        {% else %}
+                        <div class="d-flex flex-wrap gap-1">
+                            <a href="{% url 'admin_compte_modifier' compte.pk %}"
+                               class="btn btn-sm btn-outline-primary" title="Modifier">
+                                <i class="bi bi-pencil"></i> Modifier
+                            </a>
+                            <a href="{% url 'admin_compte_reinitialiser' compte.pk %}"
+                               class="btn btn-sm btn-outline-warning" title="Réinitialiser le mot de passe">
+                                <i class="bi bi-key"></i> Mot de passe
+                            </a>
+                            <form method="post" action="{% url 'admin_compte_basculer' compte.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-secondary"
+                                        title="{% if compte.user.is_active %}Désactiver{% else %}Activer{% endif %}">
+                                    <i class="bi bi-toggle-on"></i>
+                                    {% if compte.user.is_active %}Désactiver{% else %}Activer{% endif %}
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'admin_compte_supprimer' compte.pk %}" class="d-inline"
+                                  onsubmit="return confirm('Supprimer définitivement le compte {{ compte.user.username|escapejs }} ?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Supprimer">
+                                    <i class="bi bi-trash"></i> Supprimer
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+        <p class="text-secondary mb-0">Aucun compte opérateur enregistré.</p>
+    {% endif %}
+</div>
+{% endblock %}

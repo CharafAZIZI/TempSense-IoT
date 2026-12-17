@@ -1,277 +1,172 @@
-# 🌡️ Système IoT de Surveillance de la Température et de l'Humidité
+# 🌡️ TempSense IoT — Surveillance Cold Chain
 
-## 📌 Présentation du projet
+Application IoT de surveillance de la chaîne du froid : un **ESP8266 + DHT11** envoie
+régulièrement la température et l'humidité à un backend **Django / Django REST Framework**.
+Les mesures sont stockées en base, affichées dans des tableaux de bord par rôle, et les
+anomalies déclenchent des alertes **Email + Telegram** avec notification de rétablissement.
 
-Ce projet consiste à développer une application IoT (Internet of Things) permettant de mesurer, transmettre, enregistrer et visualiser les données de température et d'humidité d'un environnement à l'aide d'un microcontrôleur **ESP8266 NodeMCU** associé à un capteur **DHT11**.
+Le projet est déployable sur **PythonAnywhere** et préparé pour une future conteneurisation
+Docker (sans modifier le déploiement PythonAnywhere actuel).
 
-Les mesures collectées sont transmises via Wi-Fi à un serveur web développé avec **Django**. Elles sont ensuite enregistrées dans une base de données SQLite et accessibles à travers un tableau de bord web.
+## ✨ Fonctionnalités
 
-L'objectif est de proposer une solution simple et efficace pour assurer le suivi des conditions environnementales et faciliter la consultation de l'historique des mesures.
+- Mesures de température et d'humidité toutes les **20 minutes** (firmware ESP8266).
+- API REST : envoi d'une mesure, dernière mesure, historique paginé et filtrable.
+- Seuils configurables en base de données :
+  - température initiale **2 – 8 °C** ;
+  - humidité initiale **0 – 100 %** (détection d'humidité désactivée au départ).
+- Détection d'incidents avec un seul incident ouvert à la fois, compteur de mesures hors
+  plage, extrêmes température / humidité, durée et clôture automatique au retour dans la
+  plage.
+- Panneau incident en direct sur les dashboards : statut, compteur, opérateurs affichés
+  selon les seuils (> 0, > 3, > 6) et acquittement par rôle avec commentaire horodaté,
+  conservé en base.
+- Archive des incidents clôturés (`/incident/archive/`) et fiche détail
+  (`/incident/<pk>/`) avec commentaires des opérateurs.
+- Alertes **Email + Telegram** à l'entrée en anomalie, sans répétition tant que le même
+  incident reste actif, et notification de rétablissement à la clôture.
+- Quatre espaces séparés avec permissions vérifiées côté serveur :
 
-## 🎯 Objectifs
+  | Rôle | Accès |
+  |---|---|
+  | **TECH** | Mesures, graphiques, incidents, acquittement + message, filtres dates, export CSV |
+  | **MANAGER** | Idem TECH |
+  | **CEO** | Mesures, graphiques, statistiques, incidents, état des ACK, filtres dates, export CSV ; pas d'administration |
+  | **ADMIN** | Dashboard dédié, gestion des comptes TECH/MANAGER/CEO, seuils température/humidité, consultation mesures et incidents |
 
-- Mesurer la température et l'humidité à l'aide d'un capteur DHT11.
-- Collecter les données à travers un ESP8266 NodeMCU.
-- Transmettre automatiquement les mesures via une connexion Wi-Fi.
-- Développer une API REST pour recevoir et consulter les données.
-- Stocker les mesures dans une base de données SQLite.
-- Afficher les dernières mesures sur un tableau de bord web.
-- Consulter l'historique des relevés environnementaux.
+- Filtres par date de début / fin et bouton de réinitialisation sur les quatre dashboards.
+- Export CSV compatible Excel (UTF-8 BOM), nom de fichier horodaté, filtres respectés,
+  cas « 0 résultat » géré.
+- Sécurité production pilotée par variables d'environnement : `DEBUG`, `ALLOWED_HOSTS`,
+  cookies sécurisés, HSTS, redirection SSL, `STATIC_ROOT`, throttling DRF.
 
-## 🛠️ Technologies utilisées
-
-| Technologie | Utilisation |
-|---|---|
-| ESP8266 NodeMCU | Acquisition et transmission des données |
-| DHT11 | Mesure de la température et de l'humidité |
-| Arduino IDE | Programmation du microcontrôleur |
-| C/C++ | Développement du firmware ESP8266 |
-| Python | Langage du backend |
-| Django | Développement de l'application web |
-| Django REST Framework | Création de l'API REST |
-| SQLite | Stockage des mesures |
-| HTML / CSS / JavaScript | Interface utilisateur |
-| Tailwind CSS | Mise en forme du tableau de bord |
-
-## 🏗️ Architecture du système
-
-Le système repose sur une architecture composée de trois parties principales :
-
-1. **Couche matérielle :** le capteur DHT11 mesure la température et l'humidité. L'ESP8266 récupère les valeurs et les transmet au serveur via Wi-Fi.
-2. **Couche backend :** Django REST Framework expose des endpoints API permettant de recevoir et de consulter les mesures. Les données sont enregistrées dans SQLite.
-3. **Couche présentation :** le tableau de bord web affiche les dernières mesures ainsi que l'historique des relevés.
-
-### Schéma de fonctionnement
+## 🏗️ Architecture
 
 ```text
-      ┌─────────────────────┐
-      │      Capteur        │
-      │       DHT11         │
-      └──────────┬──────────┘
-                 │
-                 ▼
-      ┌─────────────────────┐
-      │    ESP8266 NodeMCU  │
-      │  Acquisition + Wi-Fi│
-      └──────────┬──────────┘
-                 │
-                 │ HTTP / JSON
-                 ▼
-      ┌─────────────────────┐
-      │   Django REST API   │
-      │      Backend        │
-      └──────────┬──────────┘
-                 │
-                 ▼
-      ┌─────────────────────┐
-      │    Base SQLite      │
-      │  Stockage des       │
-      │      mesures        │
-      └──────────┬──────────┘
-                 │
-                 ▼
-      ┌─────────────────────┐
-      │  Tableau de bord    │
-      │  Web Django         │
-      └─────────────────────┘
+DHT11 ──► ESP8266 ──HTTP/JSON──► Django REST API ──► SQLite
+                                      │
+                                      ├──► Détection incidents / seuils BDD
+                                      ├──► Alertes Email + Telegram
+                                      └──► Dashboards Django (TECH/MANAGER/CEO/ADMIN)
 ```
 
-## 📂 Structure du projet
+## 📂 Structure du dépôt
 
 ```text
 IOT-Project/
-│
-├── DHT/
-│   ├── migrations/
-│   ├── templates/
-│   │   └── DHT/
-│   │       └── dashboard.html
-│   ├── admin.py
-│   ├── api.py
-│   ├── models.py
-│   ├── serializers.py
-│   ├── urls.py
-│   └── views.py
-│
-├── projet/
-│   ├── settings.py
-│   ├── urls.py
-│   ├── asgi.py
-│   └── wsgi.py
-│
+├── backend/
+│   ├── manage.py
+│   ├── requirements.txt
+│   ├── .env.example
+│   ├── README.md
+│   ├── DHT/                 # application Django (modèles, API, vues, tests, migrations)
+│   └── projet/              # configuration Django (settings, urls, wsgi, asgi)
+├── frontend/
+│   ├── templates/           # templates Django (login, dashboards, incidents, admin)
+│   ├── static/              # CSS et JavaScript
+│   └── README.md
 ├── firmware/
-│   └── ESP8266_DHT11/
-│       ├── ESP8266_DHT11.ino
-│       ├── secrets.example.h
-│       └── secrets.h
-│
-├── .env.example
+│   ├── ESP8266_DHT11/       # sketch Arduino, secrets locaux ignorés par Git
+│   └── README.md
+├── docs/
+│   ├── architecture.md
+│   ├── api-documentation.md
+│   ├── deployment.md
+│   ├── tp-cold-chain.md
+│   └── tp-22-decembre.md
 ├── .gitignore
-├── manage.py
-└── requirements.txt
+└── README.md
 ```
 
-*Remarque : les fichiers `.env` et `secrets.h` contiennent des informations privées et ne doivent pas être publiés sur GitHub.*
+> Le frontend n'est pas une SPA : ce sont des templates Django et du JavaScript vanilla,
+> sans étape de build npm. Les bibliothèques Bootstrap, Bootstrap Icons et Chart.js sont
+> chargées par CDN.
 
-## ⚙️ Installation et configuration
+## 🚀 Démarrage local
 
-### 1. Prérequis
-
-Avant de commencer, assurez-vous d'avoir installé :
-
-- Python 3.10 ou supérieur.
-- Arduino IDE.
-- Git.
-- Les pilotes USB adaptés à votre carte ESP8266.
-- Une connexion Wi-Fi.
-
-### 2. Cloner le repository
-
-```bash
-git clone https://github.com/VOTRE-UTILISATEUR/iot-surveillance-temperature-humidite.git
-cd iot-surveillance-temperature-humidite
-```
-
-### 3. Créer un environnement virtuel
-
-```bash
-python -m venv .venv
-```
-
-Activer l'environnement virtuel sous Windows :
+Prérequis : Python 3.10+ (testé avec Python 3.14), Git, Arduino IDE pour le firmware.
 
 ```powershell
+git clone https://github.com/CharafAZIZI/TempSense-IoT.git
+cd TempSense-IoT
+
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-### 4. Installer les dépendances
-
-```bash
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
+python -m pip install -r backend\requirements.txt
 
-### 5. Configurer les variables d'environnement
+Copy-Item backend\.env.example backend\.env
+# Éditer backend\.env : DJANGO_SECRET_KEY, ALLOWED_HOSTS, email et Telegram.
 
-Créer un fichier `.env` à la racine du projet à partir de `.env.example`.
-
-Renseigner notamment :
-
-```env
-DJANGO_SECRET_KEY=votre_cle_secrete
-DJANGO_DEBUG=True
-DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
-DJANGO_LANGUAGE_CODE=fr-fr
-DJANGO_TIME_ZONE=Africa/Casablanca
-```
-
-Générer une clé secrète Django :
-
-```bash
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-```
-
-Remplacer ensuite `votre_cle_secrete` par la clé générée.
-
-### 6. Initialiser la base de données
-
-```bash
+cd backend
 python manage.py migrate
-```
-
-### 7. Lancer le serveur Django
-
-Pour un accès local :
-
-```bash
+python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Pour permettre à l'ESP8266 ou à un autre appareil du réseau local de communiquer avec le serveur :
+Le dashboard est accessible sur `http://127.0.0.1:8000/`. Après connexion, l'utilisateur
+est redirigé vers l'espace correspondant à son rôle.
 
-```bash
-python manage.py runserver 0.0.0.0:8000
+### Créer les profils opérateurs
+
+Un utilisateur Django doit avoir un profil `Operateur` avec un rôle pour accéder aux
+espaces. Depuis `/admin/` (compte superuser), créer un `Operateur` lié à l'utilisateur
+avec le rôle `ADMIN`, `TECH`, `MANAGER` ou `CEO`. L'espace ADMIN permet ensuite de créer
+et gérer les comptes TECH/MANAGER/CEO sans passer par `/admin/`.
+
+Exemple en ligne de commande :
+
+```powershell
+python manage.py shell -c "from django.contrib.auth.models import User; from DHT.models import Operateur; u=User.objects.get(username='admin'); Operateur.objects.get_or_create(user=u, defaults={'role': Operateur.Role.ADMIN, 'telephone': '0600000000'})"
 ```
 
-Le tableau de bord sera accessible à l'adresse :
+## 🔌 Firmware ESP8266
 
-```text
-http://127.0.0.1:8000/
-```
+Voir [`firmware/README.md`](firmware/README.md). Le fichier `secrets.h` local contient le
+Wi-Fi et l'URL du serveur ; il est ignoré par Git. En production, l'URL doit pointer vers
+`https://charafazizi.pythonanywhere.com/api/post`.
 
-## 🔌 Configuration de l'ESP8266
+## 🔗 API
 
-Dans le dossier `firmware/ESP8266_DHT11/`, créer un fichier local `secrets.h` à partir de `secrets.example.h`.
+| Méthode | Endpoint | Accès | Description |
+|---|---|---|---|
+| POST | `/api/post` | Public (capteur) | Enregistrer une mesure |
+| GET | `/api/latest` | Authentifié | Dernière mesure |
+| GET | `/api/get` | Authentifié | Historique paginé et filtrable |
+| GET | `/api/incident/status` | Authentifié | État de l'incident en cours et visibilité des opérateurs |
+| POST | `/api/incident/ack` | TECH/MANAGER/CEO | Acquittement JSON du rôle connecté |
+| GET | `/mesures/export/csv/` | TECH/MANAGER/CEO/ADMIN | Export CSV filtré |
 
-Renseigner les informations de connexion :
-
-```cpp
-#define WIFI_SSID "NOM_DU_WIFI"
-#define WIFI_PASSWORD "MOT_DE_PASSE_WIFI"
-#define SERVER_URL "http://ADRESSE_IP_PC:8000/api/post/"
-```
-
-Remplacer `ADRESSE_IP_PC` par l'adresse IPv4 de l'ordinateur hébergeant Django.
-
-Ensuite :
-
-1. Ouvrir le fichier `ESP8266_DHT11.ino` dans Arduino IDE.
-2. Sélectionner la carte ESP8266 NodeMCU.
-3. Vérifier les branchements du capteur DHT11.
-4. Compiler et téléverser le programme.
-5. Ouvrir le moniteur série pour vérifier les mesures et la transmission.
-
-## 🔗 API REST
-
-L'application expose les endpoints suivants :
-
-| Méthode | Endpoint | Description |
-|---|---|---|
-| GET | `/api/get/` | Récupérer les mesures enregistrées |
-| POST | `/api/post/` | Envoyer une nouvelle mesure |
-
-### Exemple de données JSON
-
-```json
-{
-    "temperature": 25.5,
-    "humidity": 60.0
-}
-```
-
-## 📊 Tableau de bord
-
-Le tableau de bord permet notamment de :
-
-- Consulter la dernière température mesurée.
-- Consulter le dernier taux d'humidité.
-- Visualiser les dernières mesures enregistrées.
-- Suivre l'évolution des données collectées grâce à l'actualisation périodique de l'interface.
+Documentation détaillée : [`docs/api-documentation.md`](docs/api-documentation.md).
 
 ## 🔐 Sécurité
 
-Quelques bonnes pratiques sont appliquées :
+- Secrets uniquement dans `backend/.env` ou les variables d'environnement ; `.env` et
+  `secrets.h` sont ignorés par Git.
+- Aucune clé API n'est encore imposée sur `/api/post` (le capteur envoie sans session).
+  Cette évolution a été volontairement exclue du périmètre de cette version.
+- En production : `DJANGO_DEBUG=False`, `ALLOWED_HOSTS` restreint, cookies sécurisés,
+  HSTS et redirection SSL activés via `.env`.
+- Vérification : `python manage.py check --deploy`.
 
-- Utilisation d'un fichier `.env` pour les paramètres sensibles de Django.
-- Exclusion des fichiers contenant les identifiants Wi-Fi du dépôt Git.
-- Utilisation d'un fichier `.gitignore` pour protéger les fichiers locaux et temporaires.
+## 🧪 Tests
 
-**Important :** cette version est destinée à un environnement de développement ou à un réseau local. Une authentification des appareils IoT et une configuration sécurisée sont nécessaires avant toute exposition publique.
+```powershell
+cd backend
+..\.venv\Scripts\python.exe manage.py test DHT -v 2
+```
 
-## 🚀 Améliorations possibles
+La suite couvre les modèles, la validation des mesures, l'API, les rôles et accès croisés,
+la gestion des comptes et des seuils, les notifications, les filtres et l'export CSV.
 
-- Ajouter des graphiques pour visualiser l'évolution de la température et de l'humidité.
-- Ajouter des seuils configurables et des alertes en cas de dépassement.
-- Prendre en charge plusieurs capteurs.
-- Ajouter un historique filtrable par date.
-- Déployer l'application sur un serveur accessible à distance.
+## 📚 Documentation
+
+- [Architecture](docs/architecture.md)
+- [API](docs/api-documentation.md)
+- [Déploiement PythonAnywhere et préparation Docker](docs/deployment.md)
+- [Compte rendu TP Cold Chain](docs/tp-cold-chain.md)
+- [Compte rendu TP Semaine 22 décembre](docs/tp-22-decembre.md)
 
 ## 👨‍💻 Auteur
 
-**Charaf AZIZI**
-
-Projet académique réalisé dans le cadre de l'apprentissage de l'Internet des objets (IoT), du développement web et de la communication entre systèmes embarqués et applications backend.
-
----
-
-⭐ Si ce projet vous intéresse, n'hésitez pas à explorer le repository et à proposer des améliorations.
+**Charaf AZIZI** — projet académique IoT (ESP8266, DHT11, Django, Django REST Framework).

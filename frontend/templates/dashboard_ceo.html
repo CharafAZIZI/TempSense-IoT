@@ -1,0 +1,60 @@
+{% extends "dashboard_base.html" %}
+
+{% block title %}TempSense IoT | Espace Direction{% endblock %}
+{% block page_title %}Espace Direction{% endblock %}
+{% block page_subtitle %}
+Vue d'ensemble des mesures, statistiques générales et état des incidents.
+{% endblock %}
+
+{% block extra_content %}
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div class="stat-label">Mesures sur la période</div>
+            <div class="stat-value text-primary">{{ stats.total_mesures }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div class="stat-label">Température moyenne</div>
+            <div class="stat-value">{{ stats.temperature_moyenne|default_if_none:"—"|floatformat:1 }} °C</div>
+            <div class="small text-secondary">
+                Min {{ stats.temperature_min|default_if_none:"—"|floatformat:1 }} /
+                Max {{ stats.temperature_max|default_if_none:"—"|floatformat:1 }} °C
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div class="stat-label">Humidité moyenne</div>
+            <div class="stat-value humidity-value">{{ stats.humidite_moyenne|default_if_none:"—"|floatformat:1 }} %</div>
+            <div class="small text-secondary">
+                Min {{ stats.humidite_min|default_if_none:"—"|floatformat:1 }} /
+                Max {{ stats.humidite_max|default_if_none:"—"|floatformat:1 }} %
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="stat-card">
+            <div class="stat-label">Incidents</div>
+            <div class="stat-value">
+                <span class="text-danger">{{ stats.incidents_ouverts }}</span>
+                <span class="text-secondary fs-6">ouverts</span>
+            </div>
+            <div class="small text-secondary">
+                {{ stats.incidents_clotures }} clôturé(s)
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="panel-card mb-4">
+    <h6 class="fw-bold mb-3">État des acquittements</h6>
+    <div class="d-flex flex-wrap gap-4">
+        <span><strong>ACK 1 (TECH) :</strong> {{ stats.ack1 }}</span>
+        <span><strong>ACK 2 (MANAGER) :</strong> {{ stats.ack2 }}</span>
+        <span><strong>ACK 3 (CEO) :</strong> {{ stats.ack3 }}</span>
+        <a href="{% url 'incidents' %}" class="ms-auto btn btn-sm btn-outline-primary">Voir les incidents</a>
+    </div>
+</div>
+{% endblock %}

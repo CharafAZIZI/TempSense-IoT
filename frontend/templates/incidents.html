@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TempSense IoT | Incidents Cold Chain</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: #f5f7fb;
+            color: #172554;
+            font-family: 'Segoe UI', sans-serif;
+            min-height: 100vh;
+        }
+        .page-card {
+            background: white;
+            border: 1px solid #e8edf5;
+            border-radius: 18px;
+            padding: 25px;
+        }
+        .counter-card {
+            background: white;
+            border: 1px solid #e8edf5;
+            border-radius: 18px;
+            padding: 20px 25px;
+        }
+        .counter-value {
+            font-size: 34px;
+            font-weight: 700;
+            line-height: 1;
+        }
+    </style>
+</head>
+<body>
+
+<nav class="bg-white border-bottom py-3">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h5 class="mb-0 fw-bold">TempSense <span class="text-primary">IoT</span></h5>
+            <small class="text-secondary">
+                {{ request.user.get_full_name|default:request.user.username }}
+                {% if profil %} — {{ profil.get_role_display }}{% endif %}
+            </small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-primary">
+                Retour au dashboard
+            </a>
+            <form method="post" action="{% url 'logout' %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Déconnexion</button>
+            </form>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4">
+    <h2 class="fw-bold mb-1">Incidents Cold Chain</h2>
+    <p class="text-secondary mb-4">
+        Rôle : <strong>{{ profil.get_role_display }}</strong>
+        — plage normale : {{ seuils.temperature_min }} à {{ seuils.temperature_max }} °C
+        et humidité {{ seuils.humidity_min }} à {{ seuils.humidity_max }} %
+    </p>
+
+    <!-- Compteurs -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-md-6">
+            <div class="counter-card d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-secondary small">Incidents ouverts</div>
+                    <div class="counter-value text-danger" id="nbOuverts">{{ nb_ouverts }}</div>
+                </div>
+                <span class="badge bg-danger">En cours</span>
+            </div>
+        </div>
+        <div class="col-12 col-md-6">
+            <div class="counter-card d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="text-secondary small">Incidents clôturés</div>
+                    <div class="counter-value text-success" id="nbClotures">{{ nb_clotures }}</div>
+                </div>
+                <span class="badge bg-success">Clôturé</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="page-card">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h5 class="fw-bold mb-0">Liste des incidents</h5>
+            <a href="{% url 'incident_archive' %}" class="btn btn-sm btn-outline-primary">
+                Archives des incidents
+            </a>
+        </div>
+
+        {% if incidents %}
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Début</th>
+                        <th>Fin</th>
+                        <th>Statut</th>
+                        <th>Compteur</th>
+                        <th>Min (°C)</th>
+                        <th>Max (°C)</th>
+                        <th>Humidité min (%)</th>
+                        <th>Humidité max (%)</th>
+                        <th>Durée</th>
+                        <th>ACK 1<br><small>TECH</small></th>
+                        <th>ACK 2<br><small>MANAGER</small></th>
+                        <th>ACK 3<br><small>CEO</small></th>
+                        <th>Messages</th>
+                        <th>Action</th>
+                        <th>Détails</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for i in incidents %}
+                    <tr>
+                        <td class="fw-semibold">{{ i.id }}</td>
+                        <td>{{ i.debut }}</td>
+                        <td>{{ i.fin|default:"—" }}</td>
+                        <td>
+                            {% if i.en_cours %}
+                                <span class="badge bg-danger">En cours</span>
+                            {% else %}
+                                <span class="badge bg-success">Clôturé</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center fw-semibold">{{ i.compteur }}</td>
+                        <td>{{ i.temperature_min|default_if_none:"—" }}</td>
+                        <td>{{ i.temperature_max|default_if_none:"—" }}</td>
+                        <td>{{ i.humidity_min|default_if_none:"—" }}</td>
+                        <td>{{ i.humidity_max|default_if_none:"—" }}</td>
+                        <td>{{ i.duree|default_if_none:"Non terminée" }}</td>
+                        <td class="text-center">
+                            {{ i.ack1|yesno:"Oui,Non" }}
+                            {% if i.ack1_le %}<br><small class="text-secondary">{{ i.ack1_le|date:"d/m/Y H:i" }}</small>{% endif %}
+                        </td>
+                        <td class="text-center">
+                            {{ i.ack2|yesno:"Oui,Non" }}
+                            {% if i.ack2_le %}<br><small class="text-secondary">{{ i.ack2_le|date:"d/m/Y H:i" }}</small>{% endif %}
+                        </td>
+                        <td class="text-center">
+                            {{ i.ack3|yesno:"Oui,Non" }}
+                            {% if i.ack3_le %}<br><small class="text-secondary">{{ i.ack3_le|date:"d/m/Y H:i" }}</small>{% endif %}
+                        </td>
+                        <td>
+                            {% if i.message1 %}<div><strong>TECH :</strong> {{ i.message1 }}</div>{% endif %}
+                            {% if i.message2 %}<div><strong>MANAGER :</strong> {{ i.message2 }}</div>{% endif %}
+                            {% if i.message3 %}<div><strong>CEO :</strong> {{ i.message3 }}</div>{% endif %}
+                            {% if not i.message1 and not i.message2 and not i.message3 %}—{% endif %}
+                        </td>
+                        <td style="min-width: 220px;">
+                            {% if not i.en_cours %}
+                                <span class="text-secondary small">Incident clôturé — lecture seule</span>
+                            {% elif profil.role == "TECH" %}
+                                {% if i.ack1 %}
+                                    <span class="text-success small">Déjà acquitté (TECH)</span>
+                                {% elif i.peut_acquitter %}
+                                    <form method="post" action="{% url 'ack' i.pk %}">
+                                        {% csrf_token %}
+                                        <textarea name="message" class="form-control form-control-sm mb-2" rows="2" placeholder="Votre message"></textarea>
+                                        <button class="btn btn-sm btn-primary">Acquitter</button>
+                                    </form>
+                                {% else %}
+                                    <span class="text-secondary small">Visible à partir de {{ seuil_role }} mesure(s) hors plage</span>
+                                {% endif %}
+                            {% elif profil.role == "MANAGER" %}
+                                {% if i.ack2 %}
+                                    <span class="text-success small">Déjà acquitté (MANAGER)</span>
+                                {% elif i.peut_acquitter %}
+                                    <form method="post" action="{% url 'ack' i.pk %}">
+                                        {% csrf_token %}
+                                        <textarea name="message" class="form-control form-control-sm mb-2" rows="2" placeholder="Votre message"></textarea>
+                                        <button class="btn btn-sm btn-primary">Acquitter</button>
+                                    </form>
+                                {% else %}
+                                    <span class="text-secondary small">Visible à partir de {{ seuil_role }} mesure(s) hors plage</span>
+                                {% endif %}
+                            {% elif profil.role == "CEO" %}
+                                {% if i.ack3 %}
+                                    <span class="text-success small">Déjà acquitté (CEO)</span>
+                                {% elif i.peut_acquitter %}
+                                    <form method="post" action="{% url 'ack' i.pk %}">
+                                        {% csrf_token %}
+                                        <textarea name="message" class="form-control form-control-sm mb-2" rows="2" placeholder="Votre message"></textarea>
+                                        <button class="btn btn-sm btn-primary">Acquitter</button>
+                                    </form>
+                                {% else %}
+                                    <span class="text-secondary small">Visible à partir de {{ seuil_role }} mesure(s) hors plage</span>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-secondary small">Lecture seule (ADMIN)</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <a href="{% url 'incident_detail' i.pk %}" class="btn btn-sm btn-outline-secondary">Voir</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+            <p class="text-secondary mb-0">Aucun incident.</p>
+        {% endif %}
+    </div>
+</main>
+
+</body>
+</html>
